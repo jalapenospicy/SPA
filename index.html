@@ -68,7 +68,7 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 <aside class="sidebar">
  <div class="brand">
   <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="SPA mascot logo"><rect x="3" y="3" width="58" height="58" rx="19" fill="#d9ff52"/><path d="M18 18h28a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5V23a5 5 0 0 1 5-5Z" fill="#6d28d9"/><path d="m22 32 6 6 14-15" fill="none" stroke="#fffefa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="16" r="7" fill="#e28b72"/><path d="M45 15q3-4 6 0" fill="none" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/><path d="M17 13q-4-5-7 0" fill="none" stroke="#fffefa" stroke-width="3" stroke-linecap="round"/></svg>
-  <div><b>SPA</b><small>Stop Playing Around · V2.5</small></div>
+  <div><b>SPA</b><small>Stop Playing Around · V2.6</small></div>
  </div>
  <nav class="nav" id="sideNav">
   <button class="active" data-page="home"><i>✦</i> Overview</button>
@@ -157,21 +157,54 @@ const authReady=setPersistence(auth,browserLocalPersistence)
  .catch(async e=>{console.warn("Local persistence unavailable",e);return setPersistence(auth,browserSessionPersistence)})
  .catch(async e=>{console.warn("Session persistence unavailable",e);return setPersistence(auth,inMemoryPersistence)});
 let spaSignInInProgress=false;
-document.addEventListener("click",async event=>{
+document.addEventListener("click",event=>{
  const button=event.target.closest("#signInBtn,#settingsSignIn,#headerConnectBtn");
  if(!button)return;
  event.preventDefault();event.stopPropagation();
  if(spaSignInInProgress)return;
  spaSignInInProgress=true;button.disabled=true;
- const oldText=button.textContent;button.textContent="Signing in…";
- try{await authReady;await signInWithPopup(auth,provider);}
- catch(error){
-  console.error("SPA sign-in error",error);
-  const code=error?.code||"unknown";
-  const hints={"auth/unauthorized-domain":"Add jalapenospicy.github.io under Firebase Authentication → Settings → Authorized domains.","auth/operation-not-allowed":"Enable Google under Firebase Authentication → Sign-in method.","auth/popup-blocked":"Allow pop-ups for this website in Opera.","auth/popup-closed-by-user":"The Google sign-in window was closed before completion."};
-  safeToast("Sign-in failed ("+code+"): "+(hints[code]||error?.message||"Please try again."));
- }finally{spaSignInInProgress=false;button.disabled=false;button.textContent=oldText}
+ const oldText=button.textContent;button.textContent="Opening Google…";
+ provider.setCustomParameters({prompt:"select_account"});
+ // IMPORTANT: invoke popup before any await so mobile browsers retain user activation.
+ let popupPromise;
+ try{popupPromise=signInWithPopup(auth,provider);}
+ catch(error){handleSpaSignInError(error,button,oldText);return;}
+ popupPromise.then(async result=>{
+  const signedInUser=result.user;
+  await signedInUser.getIdToken(true);
+  user=signedInUser;
+  applySignedInUI(signedInUser);
+  $("#syncLabel").textContent="Signed in · loading cloud workspace…";
+  await cloudLoad();
+  toast("Signed in as "+(signedInUser.email||signedInUser.displayName||"Google account"));
+ }).catch(error=>handleSpaSignInError(error,button,oldText)).finally(()=>{
+  spaSignInInProgress=false;button.disabled=false;button.textContent=oldText;
+ });
 },true);
+function applySignedInUI(u){
+ $("#accountLabel").textContent=u.displayName||u.email||"Connected workspace";
+ $("#headerConnectText").textContent="Connected";
+ $("#headerConnectBtn").classList.add("hidden");
+ $("#signInBtn").classList.add("hidden");
+ $("#settingsSignIn").classList.add("hidden");
+ $("#signOutBtn").classList.remove("hidden");
+}
+function handleSpaSignInError(error,button,oldText){
+ console.error("SPA Google sign-in failed",error);
+ const code=error?.code||"unknown";
+ const hints={
+  "auth/unauthorized-domain":"The current website domain is not authorised in Firebase Authentication.",
+  "auth/operation-not-allowed":"Google sign-in is not enabled in Firebase Authentication.",
+  "auth/popup-blocked":"The browser blocked the Google sign-in popup. Allow pop-ups for this website.",
+  "auth/popup-closed-by-user":"The Google sign-in window closed before Firebase completed authentication.",
+  "auth/cancelled-popup-request":"Another Google sign-in request is already running.",
+  "auth/network-request-failed":"Network request failed. Check the connection and try again.",
+  "auth/web-storage-unsupported":"This browser is blocking the storage required by Firebase Authentication."
+ };
+ toast("Google sign-in failed ("+code+"): "+(hints[code]||error?.message||"Unknown authentication error."));
+ spaSignInInProgress=false;
+ if(button){button.disabled=false;button.textContent=oldText}
+}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`},uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 const KEY="spa_v1";let state=load(),user=null,cloudTimer=null,calDate=new Date(),calView="month",selectedDate=todayISO();
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return {tasks:Array.isArray(x.tasks)?x.tasks:[],projects:Array.isArray(x.projects)?x.projects:[],theme:x.theme||"light",clockFormat:x.clockFormat||"24",taskView:x.taskView||"list",updatedAt:x.updatedAt||null,deletedTaskIds:Array.isArray(x.deletedTaskIds)?x.deletedTaskIds:[]}}catch{return {tasks:[],projects:[],theme:"light",clockFormat:"24",taskView:"list",deletedTaskIds:[]}}}
@@ -219,7 +252,7 @@ $("#newProject").onclick=()=>$("#projectModal").classList.add("show");$("#closeP
 $("#themeBtn").onclick=$("#themeSettings").onclick=()=>{state.theme=state.theme==="dark"?"light":"dark";persist()};$("#clockFormat").value=state.clockFormat||"24";$("#clockFormat").onchange=()=>{state.clockFormat=$("#clockFormat").value;persist();toast("Clock format updated")};
 $("#exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="SPA-backup-"+todayISO()+".json";a.click();URL.revokeObjectURL(a.href)};
 $("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.projects))throw Error("Invalid backup");if(!confirm(`Replace this device's workspace with ${x.tasks.length} tasks and ${x.projects.length} projects? Export a backup first if needed.`))return;state={tasks:x.tasks,projects:x.projects,theme:x.theme||"light",updatedAt:new Date().toISOString()};persist();toast("Backup restored")}catch(err){toast("Could not read that backup file")}e.target.value=""};
-let cloudUnsubscribe=null,cloudBusy=false,cloudPending=false,lastCloudWrite="";
+let cloudUnsubscribe=null,cloudBusy=false,cloudPending=false,lastCloudWrite="",cloudLoadForUid=null;
 function payload(){return {tasks:state.tasks,projects:state.projects,deletedTaskIds:state.deletedTaskIds||[],theme:state.theme,clockFormat:state.clockFormat||"24",taskView:state.taskView||"list",updatedAt:state.updatedAt||new Date().toISOString()}}
 function mergeCloud(remote){
  const deleted=[...new Set([...(state.deletedTaskIds||[]),...(remote.deletedTaskIds||[])])];
@@ -242,7 +275,11 @@ async function cloudSave(){
  }while(cloudPending)}catch(e){console.error(e);$("#syncLabel").textContent="Cloud save failed · local data retained";$("#cloudDetails").textContent=(e.code||"firestore-error")+": "+e.message}finally{cloudBusy=false}
 }
 async function cloudLoad(){
- if(!user)return;const ref=doc(db,"users",user.uid,"spa","main");
+ if(!user)return;
+ const loadingUid=user.uid;
+ if(cloudLoadForUid===loadingUid)return;
+ cloudLoadForUid=loadingUid;
+ const ref=doc(db,"users",loadingUid,"spa","main");
  $("#syncLabel").textContent="Loading cloud workspace…";
  try{
   const snap=await getDoc(ref);
@@ -262,22 +299,30 @@ async function cloudLoad(){
   $("#headerConnectText").textContent="Connected";$("#headerConnectBtn").classList.add("hidden");
   $("#signInBtn").classList.add("hidden");$("#settingsSignIn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");
   $("#cloudDetails").textContent="Signed in as "+(user.email||"Google account")+" · live sync active.";
- }catch(e){console.error(e);$("#syncLabel").textContent="Cloud unavailable · local data is safe";$("#cloudDetails").textContent=(e.code||"firestore-error")+": "+e.message}
+ }catch(e){
+  console.error("SPA cloud load failed",e);
+  cloudLoadForUid=null;
+  // Authentication succeeded even when Firestore access failed.
+  if(auth.currentUser){applySignedInUI(auth.currentUser);$("#syncLabel").textContent="Signed in · cloud unavailable";$("#cloudDetails").textContent=(e.code||"firestore-error")+": "+e.message}
+  else{$("#syncLabel").textContent="Cloud unavailable · local data is safe";$("#cloudDetails").textContent=(e.code||"firestore-error")+": "+e.message}
+ }
 }
 $("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}await cloudSave();toast("Sync requested. Check the cloud status above.")};
 await authReady;
 onAuthStateChanged(auth,async u=>{
- user=u;if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}
- if(u){
-  $("#accountLabel").textContent=u.displayName||u.email||"Connected workspace";
-  $("#headerConnectText").textContent="Connected";$("#headerConnectBtn").classList.add("hidden");
-  $("#signInBtn").classList.add("hidden");$("#settingsSignIn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");
-  await cloudLoad();
- }else{
+ const previousUid=user?.uid;
+ user=u;
+ if(!u){
+  cloudLoadForUid=null;
+  if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}
   $("#accountLabel").textContent="Your workspace is local";$("#headerConnectText").textContent="Connect";
   $("#headerConnectBtn").classList.remove("hidden");$("#syncLabel").textContent="Sign in to sync across devices.";
   $("#signInBtn").classList.remove("hidden");$("#signOutBtn").classList.add("hidden");$("#settingsSignIn").classList.remove("hidden");
+  return;
  }
+ applySignedInUI(u);
+ if(previousUid!==u.uid&&cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}
+ await cloudLoad();
 });
 renderAll();$("#clockFormat").value=state.clockFormat||"24";
 </script>
