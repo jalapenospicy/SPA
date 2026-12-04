@@ -68,7 +68,7 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 <aside class="sidebar">
  <div class="brand">
   <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="SPA mascot logo"><rect x="3" y="3" width="58" height="58" rx="19" fill="#d9ff52"/><path d="M18 18h28a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5V23a5 5 0 0 1 5-5Z" fill="#6d28d9"/><path d="m22 32 6 6 14-15" fill="none" stroke="#fffefa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="16" r="7" fill="#e28b72"/><path d="M45 15q3-4 6 0" fill="none" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/><path d="M17 13q-4-5-7 0" fill="none" stroke="#fffefa" stroke-width="3" stroke-linecap="round"/></svg>
-  <div><b>SPA</b><small>Stop Playing Around · V2.4</small></div>
+  <div><b>SPA</b><small>Stop Playing Around · V2.5</small></div>
  </div>
  <nav class="nav" id="sideNav">
   <button class="active" data-page="home"><i>✦</i> Overview</button>
@@ -139,8 +139,8 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 </div></div><div class="backdrop" id="projectModal"><div class="modal" style="max-width:420px"><div class="modal-head"><h2>New project</h2><button class="close" id="closeProject">✕</button></div><div class="field"><label>Project name</label><input id="projectName" placeholder="e.g. Home refresh"></div><div class="modal-foot"><span></span><button class="btn primary" id="saveProject">Create project</button></div></div></div><div class="toast" id="toast"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,serverTimestamp,onSnapshot} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyDXeVjBDadCdPLmZ63FF7FgOdv93Z5rXUI",
   authDomain: "yearlyplanner-jules.firebaseapp.com",
@@ -153,62 +153,31 @@ const firebaseConfig = {
 const firebaseApp=initializeApp(firebaseConfig,"spa-workspace");
 const auth=getAuth(firebaseApp),db=getFirestore(firebaseApp),provider=new GoogleAuthProvider();
 provider.setCustomParameters({prompt:"select_account"});
-// Persist the authenticated session across reloads. No redirect flow is used:
- // Opera reports that sessionStorage is unavailable for Firebase redirect handoff.
-const authReady=setPersistence(auth,browserLocalPersistence);
-// Bind sign-in controls before the rest of the UI initializes. This prevents
-// a later rendering error from leaving the Connect buttons inert.
+const authReady=setPersistence(auth,browserLocalPersistence)
+ .catch(async e=>{console.warn("Local persistence unavailable",e);return setPersistence(auth,browserSessionPersistence)})
+ .catch(async e=>{console.warn("Session persistence unavailable",e);return setPersistence(auth,inMemoryPersistence)});
 let spaSignInInProgress=false;
-document.addEventListener("click", async (event)=>{
- const button=event.target.closest("#signInBtn, #settingsSignIn, #headerConnectBtn");
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("#signInBtn,#settingsSignIn,#headerConnectBtn");
  if(!button)return;
- event.preventDefault();
- event.stopPropagation();
+ event.preventDefault();event.stopPropagation();
  if(spaSignInInProgress)return;
- spaSignInInProgress=true;
- button.disabled=true;
- const oldText=button.textContent;
- button.textContent="Signing in…";
- try{
-  await authReady;
-  provider.setCustomParameters({prompt:"select_account"});
-  // Popup returns the credential directly to this page; do not redirect away.
-  const result=await signInWithPopup(auth,provider);
-  user=result.user;
-  $("#accountLabel").textContent=user.displayName||user.email||"Connected workspace";
-  $("#headerConnectText").textContent="Connected";
-  $("#headerConnectBtn").classList.add("hidden");
-  $("#signInBtn").classList.add("hidden");
-  $("#settingsSignIn").classList.add("hidden");
-  $("#signOutBtn").classList.remove("hidden");
-  $("#syncLabel").textContent="Signed in · checking cloud storage…";
-  await cloudLoad();
-  toast("Signed in as "+(user.email||user.displayName));
- }catch(error){
-  console.error("SPA popup sign-in error:",error);
+ spaSignInInProgress=true;button.disabled=true;
+ const oldText=button.textContent;button.textContent="Signing in…";
+ try{await authReady;await signInWithPopup(auth,provider);}
+ catch(error){
+  console.error("SPA sign-in error",error);
   const code=error?.code||"unknown";
-  if(code==="auth/unauthorized-domain"){
-   toast("This website is not authorised. Add jalapenospicy.github.io under Firebase Authentication → Settings → Authorized domains.");
-  }else if(code==="auth/operation-not-allowed"){
-   toast("Google sign-in is disabled. Enable Google in Firebase Authentication → Sign-in method.");
-  }else if(code==="auth/popup-blocked"){
-   toast("Opera blocked the Google sign-in popup. Allow pop-ups for this GitHub Pages site and try again.");
-  }else if(code==="auth/popup-closed-by-user"){
-   toast("Google sign-in window closed before authentication completed.");
-  }else{
-   toast("Google sign-in failed ("+code+"): "+(error?.message||"Please try again."));
-  }
- }finally{
-  spaSignInInProgress=false;
-  button.disabled=false;
-  button.textContent=oldText;
- }
+  const hints={"auth/unauthorized-domain":"Add jalapenospicy.github.io under Firebase Authentication → Settings → Authorized domains.","auth/operation-not-allowed":"Enable Google under Firebase Authentication → Sign-in method.","auth/popup-blocked":"Allow pop-ups for this website in Opera.","auth/popup-closed-by-user":"The Google sign-in window was closed before completion."};
+  safeToast("Sign-in failed ("+code+"): "+(hints[code]||error?.message||"Please try again."));
+ }finally{spaSignInInProgress=false;button.disabled=false;button.textContent=oldText}
 },true);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`},uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-const KEY="spa_v1";let state=load(),user=null,cloudBusy=false,cloudTimer=null,calDate=new Date(),calView="month",selectedDate=todayISO();
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return {tasks:Array.isArray(x.tasks)?x.tasks:[],projects:Array.isArray(x.projects)?x.projects:[],theme:x.theme||"light",clockFormat:x.clockFormat||"24",taskView:x.taskView||"list",updatedAt:x.updatedAt||null}}catch{return {tasks:[],projects:[],theme:"light",clockFormat:"24",taskView:"list"}}}
-function persist(){state.updatedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(state));renderAll();if(user){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudSave(),1100)}}
-function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.style.display="none",2600)}
+const KEY="spa_v1";let state=load(),user=null,cloudTimer=null,calDate=new Date(),calView="month",selectedDate=todayISO();
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return {tasks:Array.isArray(x.tasks)?x.tasks:[],projects:Array.isArray(x.projects)?x.projects:[],theme:x.theme||"light",clockFormat:x.clockFormat||"24",taskView:x.taskView||"list",updatedAt:x.updatedAt||null,deletedTaskIds:Array.isArray(x.deletedTaskIds)?x.deletedTaskIds:[]}}catch{return {tasks:[],projects:[],theme:"light",clockFormat:"24",taskView:"list",deletedTaskIds:[]}}}
+function persist(){state.updatedAt=new Date().toISOString();state.deletedTaskIds=state.deletedTaskIds||[];localStorage.setItem(KEY,JSON.stringify(state));renderAll();if(user){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudSave(),500)}}
+function toast(t){const e=$("#toast");if(!e){console.warn(t);return}e.textContent=t;e.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.style.display="none",4200)}
+function safeToast(t){toast(t)}
 function safe(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function dayTasks(date){return state.tasks.filter(t=>t.date===date).sort((a,b)=>(a.time||"99:99").localeCompare(b.time||"99:99"))}
 function fmt(date){if(!date)return"No date";return new Date(date+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}
@@ -229,7 +198,7 @@ $("#fChecklist").addEventListener("input",()=>renderChecklistPreview($("#fCheckl
 $("#checklistPreview").addEventListener("change",e=>{const cb=e.target.closest("[data-check-index]");if(!cb)return;const id=$("#taskId").value,t=state.tasks.find(x=>x.id===id);if(t&&t.checklist[Number(cb.dataset.checkIndex)]){t.checklist[Number(cb.dataset.checkIndex)].done=cb.checked;persist();renderChecklistPreview(t.checklist)}});
 $("#addTaskUpdate").onclick=()=>{const text=$("#fUpdate").value.trim();if(!text){toast("Write an update first");return}const id=$("#taskId").value,t=state.tasks.find(x=>x.id===id);if(!t){toast("Save the task before adding updates");return}t.updates=t.updates||[];t.updates.push({id:uid(),text,at:new Date().toISOString()});$("#fUpdate").value="";persist();renderTaskUpdates(t.updates);toast("Task update added")};
 $("#taskForm").addEventListener("submit",e=>{e.preventDefault();const id=$("#taskId").value||uid(),old=state.tasks.find(t=>t.id===id),status=$("#fStatus").value;const task={id,title:$("#fTitle").value.trim(),date:$("#fDate").value,time:$("#fTime").value,endTime:$("#fEnd").value,priority:$("#fPriority").value,status,project:$("#fProject").value,category:$("#fCategory").value,estimate:Number($("#fEstimate").value)||0,notes:$("#fNotes").value,checklist:$("#fChecklist").value.split("\n").map(x=>x.trim()).filter(Boolean).map((text,i)=>({id:old?.checklist?.[i]?.id||uid(),text,done:old?.checklist?.[i]?.done||false})),updates:old?.updates||[],createdAt:old?.createdAt||new Date().toISOString(),completedAt:status==="Completed"?(old?.completedAt||new Date().toISOString()):null,updatedAt:new Date().toISOString()};const i=state.tasks.findIndex(t=>t.id===id);if(i>=0)state.tasks[i]=task;else state.tasks.push(task);persist();closeTask();toast("Task saved. You're on it! ✨")});
-$("#deleteTask").onclick=()=>{const id=$("#taskId").value;if(confirm("Delete this task?")){state.tasks=state.tasks.filter(t=>t.id!==id);persist();closeTask();toast("Task deleted")}};
+$("#deleteTask").onclick=()=>{const id=$("#taskId").value;if(confirm("Delete this task?")){state.tasks=state.tasks.filter(t=>t.id!==id);state.deletedTaskIds=state.deletedTaskIds||[];if(!state.deletedTaskIds.includes(id))state.deletedTaskIds.push(id);persist();closeTask();toast("Task deleted")}};
 function renderCalendar(){const y=calDate.getFullYear(),m=calDate.getMonth(),date=selectedDate;$("#calLabel").textContent=calView==="week"||calView==="day"||calView==="time"?fmt(date):calDate.toLocaleDateString(undefined,{month:"long",year:"numeric"});$$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===calView));let html="";
  if(calView==="month"){const first=new Date(y,m,1),start=new Date(y,m,1-first.getDay()),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];html='<div class="calendar">'+days.map(d=>`<div class="dayname">${d}</div>`).join("");for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const iso=d.toISOString().slice(0,10),ts=dayTasks(iso).filter(t=>t.status!=="Completed");html+=`<div class="day ${d.getMonth()!==m?"out":""} ${iso===todayISO()?"today":""} ${iso===selectedDate?"selected":""}" data-day="${iso}"><span class="daynum">${d.getDate()}</span>${ts.slice(0,3).map(t=>`<button class="day-event ${t.priority==="High"?"high":""}" data-edit="${t.id}">${safe(t.title)}</button>`).join("")}${ts.length>3?`<small>+${ts.length-3} more</small>`:""}</div>`}html+="</div>"}
  else if(calView==="week"){const d=new Date(date+"T12:00:00");d.setDate(d.getDate()-d.getDay());html='<div class="week-grid">';for(let i=0;i<7;i++){const x=new Date(d);x.setDate(d.getDate()+i);const iso=x.toISOString().slice(0,10);html+=`<div class="week-col ${iso===selectedDate?"selected":""}" data-day="${iso}"><h4>${x.toLocaleDateString(undefined,{weekday:"short",day:"numeric"})}</h4>${dayTasks(iso).map(t=>`<button class="day-event ${t.priority==="High"?"high":""}" data-edit="${t.id}">${t.time?safe(t.time)+" · ":""}${safe(t.title)}</button>`).join("")}</div>`}html+="</div>"}
@@ -250,31 +219,66 @@ $("#newProject").onclick=()=>$("#projectModal").classList.add("show");$("#closeP
 $("#themeBtn").onclick=$("#themeSettings").onclick=()=>{state.theme=state.theme==="dark"?"light":"dark";persist()};$("#clockFormat").value=state.clockFormat||"24";$("#clockFormat").onchange=()=>{state.clockFormat=$("#clockFormat").value;persist();toast("Clock format updated")};
 $("#exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="SPA-backup-"+todayISO()+".json";a.click();URL.revokeObjectURL(a.href)};
 $("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.projects))throw Error("Invalid backup");if(!confirm(`Replace this device's workspace with ${x.tasks.length} tasks and ${x.projects.length} projects? Export a backup first if needed.`))return;state={tasks:x.tasks,projects:x.projects,theme:x.theme||"light",updatedAt:new Date().toISOString()};persist();toast("Backup restored")}catch(err){toast("Could not read that backup file")}e.target.value=""};
-async function cloudSave(){if(!user||cloudBusy)return;cloudBusy=true;$("#syncLabel").textContent="Saving your workspace…";try{await setDoc(doc(db,"users",user.uid,"spa","main"),{data:state,updatedAt:serverTimestamp(),schemaVersion:1},{merge:false});$("#syncLabel").textContent="Synced · "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("#cloudDetails").textContent="Your SPA workspace is backed up to your signed-in Google account."}catch(e){console.error(e);$("#syncLabel").textContent="Cloud access blocked. Local tasks are safe.";$("#cloudDetails").textContent="Firestore denied users/"+user.uid+"/spa/main. Add the SPA Firestore Rules block in Settings → Cloud storage. Error: "+e.message}finally{cloudBusy=false}}
-async function cloudLoad(){if(!user)return;$("#syncLabel").textContent="Checking cloud workspace…";try{const ref=doc(db,"users",user.uid,"spa","main"),snap=await getDoc(ref);if(snap.exists()){const remote=snap.data().data;if(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.projects)){if(state.tasks.length&&!confirm(`Cloud has ${remote.tasks.length} tasks; this device has ${state.tasks.length}. Replace this device with the cloud copy? Choose Cancel to keep local data.`)){toast("Kept local workspace. Use Sync now to upload it.");return}state={tasks:remote.tasks,projects:remote.projects,theme:remote.theme||state.theme,updatedAt:new Date().toISOString()};localStorage.setItem(KEY,JSON.stringify(state));renderAll();toast("Cloud workspace loaded")}}else if(state.tasks.length||state.projects.length){if(confirm("No cloud workspace exists yet. Upload this device's workspace?"))await cloudSave()}$("#syncLabel").textContent="Connected as "+(user.displayName||user.email);$("#accountLabel").textContent=user.displayName||"Connected workspace";$("#headerConnectText").textContent="Connected";$("#headerConnectBtn").classList.add("hidden");$("#signInBtn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");$("#settingsSignIn").classList.add("hidden");$("#cloudDetails").textContent="Signed in as "+user.email+" · automatic cloud save is on."}catch(e){console.error(e);$("#syncLabel").textContent="Cloud access blocked. Local tasks are safe.";$("#cloudDetails").textContent="Firestore denied access to the SPA document. Add the SPA Firestore Rules block in Settings → Cloud storage. Error: "+e.message}}
-$("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}if(confirm("Upload this device's current SPA workspace to your cloud storage? This will replace the cloud copy for this account."))await cloudSave()};
+let cloudUnsubscribe=null,cloudBusy=false,cloudPending=false,lastCloudWrite="";
+function payload(){return {tasks:state.tasks,projects:state.projects,deletedTaskIds:state.deletedTaskIds||[],theme:state.theme,clockFormat:state.clockFormat||"24",taskView:state.taskView||"list",updatedAt:state.updatedAt||new Date().toISOString()}}
+function mergeCloud(remote){
+ const deleted=[...new Set([...(state.deletedTaskIds||[]),...(remote.deletedTaskIds||[])])];
+ const map=new Map();
+ [...(remote.tasks||[]),...(state.tasks||[])].forEach(t=>{
+  if(!t?.id||deleted.includes(t.id))return;
+  const old=map.get(t.id),a=String(t.updatedAt||t.createdAt||""),b=String(old?.updatedAt||old?.createdAt||"");
+  if(!old||a>=b)map.set(t.id,t);
+ });
+ state={...state,tasks:[...map.values()],projects:[...new Set([...(remote.projects||[]),...(state.projects||[])])],deletedTaskIds:deleted,updatedAt:new Date().toISOString()};
+ localStorage.setItem(KEY,JSON.stringify(state));renderAll();
+}
+async function cloudSave(){
+ if(!user)return;if(cloudBusy){cloudPending=true;return}cloudBusy=true;
+ try{do{cloudPending=false;const data=payload(),fingerprint=JSON.stringify(data);if(fingerprint===lastCloudWrite)continue;
+  $("#syncLabel").textContent="Saving changes…";
+  await setDoc(doc(db,"users",user.uid,"spa","main"),{data,schemaVersion:2,updatedAt:serverTimestamp()});
+  lastCloudWrite=fingerprint;$("#syncLabel").textContent="Cloud saved · "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  $("#cloudDetails").textContent="Signed in as "+(user.email||"Google account")+" · live sync active.";
+ }while(cloudPending)}catch(e){console.error(e);$("#syncLabel").textContent="Cloud save failed · local data retained";$("#cloudDetails").textContent=(e.code||"firestore-error")+": "+e.message}finally{cloudBusy=false}
+}
+async function cloudLoad(){
+ if(!user)return;const ref=doc(db,"users",user.uid,"spa","main");
+ $("#syncLabel").textContent="Loading cloud workspace…";
+ try{
+  const snap=await getDoc(ref);
+  if(snap.exists())mergeCloud(snap.data().data||{});
+  await cloudSave(); // upload any local-only records after merge; never replace local data
+  if(cloudUnsubscribe)cloudUnsubscribe();
+  cloudUnsubscribe=onSnapshot(ref,snapshot=>{
+   if(!snapshot.exists())return;
+   const remote=snapshot.data().data||{},before=JSON.stringify(payload());
+   mergeCloud(remote);
+   const after=JSON.stringify(payload());
+   if(after!==JSON.stringify(remote))cloudSave();
+   else lastCloudWrite=JSON.stringify(remote);
+   $("#syncLabel").textContent="Live sync · "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  },e=>{$("#syncLabel").textContent="Live sync disconnected";$("#cloudDetails").textContent=(e.code||"firestore-error")+": "+e.message});
+  $("#accountLabel").textContent=user.displayName||user.email||"Connected workspace";
+  $("#headerConnectText").textContent="Connected";$("#headerConnectBtn").classList.add("hidden");
+  $("#signInBtn").classList.add("hidden");$("#settingsSignIn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");
+  $("#cloudDetails").textContent="Signed in as "+(user.email||"Google account")+" · live sync active.";
+ }catch(e){console.error(e);$("#syncLabel").textContent="Cloud unavailable · local data is safe";$("#cloudDetails").textContent=(e.code||"firestore-error")+": "+e.message}
+}
+$("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}await cloudSave();toast("Sync requested. Check the cloud status above.")};
 await authReady;
 onAuthStateChanged(auth,async u=>{
- user=u;
+ user=u;if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}
  if(u){
   $("#accountLabel").textContent=u.displayName||u.email||"Connected workspace";
-  $("#headerConnectText").textContent="Connected";
-  $("#headerConnectBtn").classList.add("hidden");
-  $("#signInBtn").classList.add("hidden");
-  $("#settingsSignIn").classList.add("hidden");
-  $("#signOutBtn").classList.remove("hidden");
-  $("#syncLabel").textContent="Signed in · checking cloud storage…";
+  $("#headerConnectText").textContent="Connected";$("#headerConnectBtn").classList.add("hidden");
+  $("#signInBtn").classList.add("hidden");$("#settingsSignIn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");
   await cloudLoad();
  }else{
-  $("#accountLabel").textContent="Your workspace is local";
-  $("#headerConnectText").textContent="Connect";
-  $("#headerConnectBtn").classList.remove("hidden");
-  $("#syncLabel").textContent="Sign in to keep your tasks synced across devices.";
-  $("#signInBtn").classList.remove("hidden");
-  $("#signOutBtn").classList.add("hidden");
-  $("#settingsSignIn").classList.remove("hidden");
+  $("#accountLabel").textContent="Your workspace is local";$("#headerConnectText").textContent="Connect";
+  $("#headerConnectBtn").classList.remove("hidden");$("#syncLabel").textContent="Sign in to sync across devices.";
+  $("#signInBtn").classList.remove("hidden");$("#signOutBtn").classList.add("hidden");$("#settingsSignIn").classList.remove("hidden");
  }
 });
 renderAll();$("#clockFormat").value=state.clockFormat||"24";
 </script>
-<script>if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./spa-v2-4-sw.js").catch(console.warn));}</script></body></html>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(console.warn);if("caches" in window)caches.keys().then(keys=>keys.filter(k=>k.startsWith("spa-v")).forEach(k=>caches.delete(k))).catch(console.warn);}</script></body></html>
