@@ -68,7 +68,7 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 <aside class="sidebar">
  <div class="brand">
   <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="SPA mascot logo"><rect x="3" y="3" width="58" height="58" rx="19" fill="#d9ff52"/><path d="M18 18h28a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5V23a5 5 0 0 1 5-5Z" fill="#6d28d9"/><path d="m22 32 6 6 14-15" fill="none" stroke="#fffefa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="16" r="7" fill="#e28b72"/><path d="M45 15q3-4 6 0" fill="none" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/><path d="M17 13q-4-5-7 0" fill="none" stroke="#fffefa" stroke-width="3" stroke-linecap="round"/></svg>
-  <div><b>SPA</b><small>Stop Playing Around · V2.6</small></div>
+  <div><b>SPA</b><small>Stop Playing Around · V2.7</small></div>
  </div>
  <nav class="nav" id="sideNav">
   <button class="active" data-page="home"><i>✦</i> Overview</button>
@@ -139,7 +139,7 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 </div></div><div class="backdrop" id="projectModal"><div class="modal" style="max-width:420px"><div class="modal-head"><h2>New project</h2><button class="close" id="closeProject">✕</button></div><div class="field"><label>Project name</label><input id="projectName" placeholder="e.g. Home refresh"></div><div class="modal-foot"><span></span><button class="btn primary" id="saveProject">Create project</button></div></div></div><div class="toast" id="toast"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence,browserSessionPersistence,inMemoryPersistence,browserPopupRedirectResolver} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,serverTimestamp,onSnapshot} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyDXeVjBDadCdPLmZ63FF7FgOdv93Z5rXUI",
@@ -153,9 +153,16 @@ const firebaseConfig = {
 const firebaseApp=initializeApp(firebaseConfig,"spa-workspace");
 const auth=getAuth(firebaseApp),db=getFirestore(firebaseApp),provider=new GoogleAuthProvider();
 provider.setCustomParameters({prompt:"select_account"});
-const authReady=setPersistence(auth,browserLocalPersistence)
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`},uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+const KEY="spa_v1";
+let state=load(),user=null,cloudTimer=null,calDate=new Date(),calView="month",selectedDate=todayISO();
+let cloudUnsubscribe=null,cloudBusy=false,cloudPending=false,lastCloudWrite="",cloudLoadForUid=null;
+
+// Match NovelFlow: observe auth immediately; persistence is attempted in the background.
+setPersistence(auth,browserLocalPersistence)
  .catch(async e=>{console.warn("Local persistence unavailable",e);return setPersistence(auth,browserSessionPersistence)})
- .catch(async e=>{console.warn("Session persistence unavailable",e);return setPersistence(auth,inMemoryPersistence)});
+ .catch(async e=>{console.warn("Session persistence unavailable",e);return setPersistence(auth,inMemoryPersistence)})
+ .catch(e=>console.warn("Firebase persistence unavailable; this session may not survive refresh.",e));
 let spaSignInInProgress=false;
 document.addEventListener("click",event=>{
  const button=event.target.closest("#signInBtn,#settingsSignIn,#headerConnectBtn");
@@ -167,7 +174,7 @@ document.addEventListener("click",event=>{
  provider.setCustomParameters({prompt:"select_account"});
  // IMPORTANT: invoke popup before any await so mobile browsers retain user activation.
  let popupPromise;
- try{popupPromise=signInWithPopup(auth,provider);}
+ try{popupPromise=signInWithPopup(auth,provider,browserPopupRedirectResolver);}
  catch(error){handleSpaSignInError(error,button,oldText);return;}
  popupPromise.then(async result=>{
   const signedInUser=result.user;
@@ -199,14 +206,16 @@ function handleSpaSignInError(error,button,oldText){
   "auth/popup-closed-by-user":"The Google sign-in window closed before Firebase completed authentication.",
   "auth/cancelled-popup-request":"Another Google sign-in request is already running.",
   "auth/network-request-failed":"Network request failed. Check the connection and try again.",
-  "auth/web-storage-unsupported":"This browser is blocking the storage required by Firebase Authentication."
+  "auth/web-storage-unsupported":"This browser is blocking the storage required by Firebase Authentication.",
+  "auth/missing-initial-state":"Google sign-in state was not retained by this browser. Allow site data and pop-ups for jalapenospicy.github.io, then retry in a normal browser tab.",
+  "auth/operation-not-supported-in-this-environment":"This browser does not support popup sign-in. Open SPA directly in Chrome or Opera.",
+  "auth/unauthorized-domain":"Add jalapenospicy.github.io to Firebase Authentication → Settings → Authorized domains."
  };
  toast("Google sign-in failed ("+code+"): "+(hints[code]||error?.message||"Unknown authentication error."));
  spaSignInInProgress=false;
  if(button){button.disabled=false;button.textContent=oldText}
 }
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`},uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-const KEY="spa_v1";let state=load(),user=null,cloudTimer=null,calDate=new Date(),calView="month",selectedDate=todayISO();
+
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return {tasks:Array.isArray(x.tasks)?x.tasks:[],projects:Array.isArray(x.projects)?x.projects:[],theme:x.theme||"light",clockFormat:x.clockFormat||"24",taskView:x.taskView||"list",updatedAt:x.updatedAt||null,deletedTaskIds:Array.isArray(x.deletedTaskIds)?x.deletedTaskIds:[]}}catch{return {tasks:[],projects:[],theme:"light",clockFormat:"24",taskView:"list",deletedTaskIds:[]}}}
 function persist(){state.updatedAt=new Date().toISOString();state.deletedTaskIds=state.deletedTaskIds||[];localStorage.setItem(KEY,JSON.stringify(state));renderAll();if(user){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudSave(),500)}}
 function toast(t){const e=$("#toast");if(!e){console.warn(t);return}e.textContent=t;e.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.style.display="none",4200)}
@@ -252,7 +261,7 @@ $("#newProject").onclick=()=>$("#projectModal").classList.add("show");$("#closeP
 $("#themeBtn").onclick=$("#themeSettings").onclick=()=>{state.theme=state.theme==="dark"?"light":"dark";persist()};$("#clockFormat").value=state.clockFormat||"24";$("#clockFormat").onchange=()=>{state.clockFormat=$("#clockFormat").value;persist();toast("Clock format updated")};
 $("#exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="SPA-backup-"+todayISO()+".json";a.click();URL.revokeObjectURL(a.href)};
 $("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.projects))throw Error("Invalid backup");if(!confirm(`Replace this device's workspace with ${x.tasks.length} tasks and ${x.projects.length} projects? Export a backup first if needed.`))return;state={tasks:x.tasks,projects:x.projects,theme:x.theme||"light",updatedAt:new Date().toISOString()};persist();toast("Backup restored")}catch(err){toast("Could not read that backup file")}e.target.value=""};
-let cloudUnsubscribe=null,cloudBusy=false,cloudPending=false,lastCloudWrite="",cloudLoadForUid=null;
+
 function payload(){return {tasks:state.tasks,projects:state.projects,deletedTaskIds:state.deletedTaskIds||[],theme:state.theme,clockFormat:state.clockFormat||"24",taskView:state.taskView||"list",updatedAt:state.updatedAt||new Date().toISOString()}}
 function mergeCloud(remote){
  const deleted=[...new Set([...(state.deletedTaskIds||[]),...(remote.deletedTaskIds||[])])];
@@ -262,11 +271,12 @@ function mergeCloud(remote){
   const old=map.get(t.id),a=String(t.updatedAt||t.createdAt||""),b=String(old?.updatedAt||old?.createdAt||"");
   if(!old||a>=b)map.set(t.id,t);
  });
- state={...state,tasks:[...map.values()],projects:[...new Set([...(remote.projects||[]),...(state.projects||[])])],deletedTaskIds:deleted,updatedAt:new Date().toISOString()};
+ state={...state,tasks:[...map.values()],projects:[...new Set([...(remote.projects||[]),...(state.projects||[])])],deletedTaskIds:deleted,updatedAt:[state.updatedAt,remote.updatedAt].filter(Boolean).sort().at(-1)||new Date().toISOString()};
  localStorage.setItem(KEY,JSON.stringify(state));renderAll();
 }
 async function cloudSave(){
- if(!user)return;if(cloudBusy){cloudPending=true;return}cloudBusy=true;
+ if(!auth.currentUser)return;
+ user=auth.currentUser;if(cloudBusy){cloudPending=true;return}cloudBusy=true;
  try{do{cloudPending=false;const data=payload(),fingerprint=JSON.stringify(data);if(fingerprint===lastCloudWrite)continue;
   $("#syncLabel").textContent="Saving changes…";
   await setDoc(doc(db,"users",user.uid,"spa","main"),{data,schemaVersion:2,updatedAt:serverTimestamp()});
@@ -287,6 +297,7 @@ async function cloudLoad(){
   await cloudSave(); // upload any local-only records after merge; never replace local data
   if(cloudUnsubscribe)cloudUnsubscribe();
   cloudUnsubscribe=onSnapshot(ref,snapshot=>{
+   if(!auth.currentUser||auth.currentUser.uid!==loadingUid)return;
    if(!snapshot.exists())return;
    const remote=snapshot.data().data||{},before=JSON.stringify(payload());
    mergeCloud(remote);
@@ -308,7 +319,6 @@ async function cloudLoad(){
  }
 }
 $("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}await cloudSave();toast("Sync requested. Check the cloud status above.")};
-await authReady;
 onAuthStateChanged(auth,async u=>{
  const previousUid=user?.uid;
  user=u;
