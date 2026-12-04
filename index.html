@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#6d28d9"><title>SPA — Stop Playing Around</title>
+<meta name="theme-color" content="#6424c8"><title>SPA — Stop Playing Around</title>
 <link rel="manifest" href="spa-manifest.webmanifest">
 <style>
-:root{--bg:#f5f1ff;--paper:#fff;--paper2:#eee8ff;--ink:#21133f;--muted:#766b8d;--green:#6d28d9;--green2:#a3e635;--green3:#eaffbd;--brown:#f97366;--brown2:#ffb7a8;--line:#ddd3f5;--red:#e34262;--yellow:#d9ff52;--blue:#70d8ef;--shadow:0 12px 32px #32136b12}
-[data-theme=dark]{--bg:#171027;--paper:#24183d;--paper2:#33234f;--ink:#faf7ff;--muted:#b8a9d2;--green:#b68cff;--green2:#c7ff4d;--green3:#3c3151;--brown:#ff8c7d;--brown2:#a45a66;--line:#49375f;--red:#ff718e;--yellow:#d9ff52;--blue:#70d8ef;--shadow:0 12px 32px #0004}
+:root{--bg:#f7f8ed;--paper:#ffffff;--paper2:#efffcf;--ink:#20133b;--muted:#756b83;--green:#6424c8;--green2:#c6ff35;--green3:#eaffb5;--brown:#ff765e;--brown2:#ffd1a8;--line:#dfe5c9;--red:#f04468;--yellow:#d9ff52;--blue:#42d6e8;--shadow:0 12px 32px #29134a12}
+[data-theme=dark]{--bg:#171326;--paper:#251b38;--paper2:#35411f;--ink:#fffaff;--muted:#c3b7d2;--green:#b98aff;--green2:#caff3e;--green3:#39451f;--brown:#ff8a70;--brown2:#a45a66;--line:#514264;--red:#ff6689;--yellow:#d9ff52;--blue:#53deef;--shadow:0 12px 32px #0005}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0%,#d8e3d322,transparent 32%),var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 button,input,select,textarea{font:inherit}button{cursor:pointer;touch-action:manipulation} .app{min-height:100vh;display:grid;grid-template-columns:250px minmax(0,1fr)}
-.sidebar{background:linear-gradient(155deg,#37106f,#5b21b6 62%,#24103f);color:#f6f5ec;padding:22px 16px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;overflow:auto}
+.sidebar{background:linear-gradient(155deg,#27113f,#5720a5 62%,#21152d);color:#f6f5ec;padding:22px 16px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;overflow:auto}
 .brand{display:flex;gap:11px;align-items:center;padding:5px 8px 19px;border-bottom:1px solid #ffffff2a}.logo{width:47px;height:47px;flex:none}.brand b{display:block;font-size:23px;letter-spacing:-1.3px}.brand small{display:block;font-size:10px;letter-spacing:1.1px;opacity:.72;text-transform:uppercase}
 .nav{display:grid;gap:5px}.nav button{border:0;background:transparent;color:#edf1e8;text-align:left;padding:11px 12px;border-radius:12px;display:flex;gap:11px;align-items:center;font-weight:650;font-size:13px}.nav button:hover,.nav button.active{background:#ffffff20}.nav button.active{box-shadow:inset 3px 0 #e8c45f}.nav i{font-style:normal;font-size:17px;width:22px;text-align:center}
 .side-bottom{margin-top:auto;display:grid;gap:9px}.sync-card{background:#ffffff13;border:1px solid #ffffff24;border-radius:15px;padding:13px;font-size:12px}.sync-card strong{display:block;margin-bottom:5px}.sync-card p{margin:0 0 9px;opacity:.75}.sync-card button{background:#d9ff52;color:#24103f;border:0;border-radius:9px;padding:8px 10px;font-weight:800;width:100%}
@@ -27,10 +27,10 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 @media(max-width:650px){.app{display:block}.sidebar{display:none}main{padding:15px 12px 86px}.topbar{align-items:flex-start}.topbar .actions{justify-content:flex-end}.topbar .btn{padding:8px 10px}.stats{gap:8px}.card{padding:13px;border-radius:15px}.stat-num{font-size:25px}.mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--paper);border-top:1px solid var(--line);padding:7px 3px calc(7px + env(safe-area-inset-bottom));justify-content:space-around;z-index:10}.mobile-nav button{border:0;background:none;color:var(--muted);font-size:9px;display:grid;justify-items:center;gap:2px}.mobile-nav button.active{color:var(--green);font-weight:900}.mobile-nav span{font-size:17px}.calendar{gap:3px}.day{min-height:57px;padding:4px;border-radius:7px}.day-event{font-size:8px;padding:2px}.dayname{font-size:9px}.week-grid{gap:3px}.week-col{padding:5px;min-height:120px}.week-col h4{font-size:9px}.form-grid{grid-template-columns:1fr 1fr}.full{grid-column:1/-1}.task-actions .icon{padding:6px}.time-grid{grid-template-columns:42px repeat(7,minmax(58px,1fr))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-.stat-card{background:linear-gradient(145deg,var(--paper),var(--paper2));position:relative;overflow:hidden;transition:.18s;text-align:left;color:var(--ink);width:100%}
+.stat-card{background:linear-gradient(125deg,var(--green3) 0 38%,var(--paper) 38% 100%);position:relative;overflow:hidden;transition:.18s;text-align:left;color:var(--ink);width:100%}
 .stat-card:after{content:"";position:absolute;width:64px;height:64px;border-radius:20px;background:var(--green2);opacity:.35;right:-18px;top:-20px;transform:rotate(25deg)}
 .stat-card:hover{transform:translateY(-2px);border-color:var(--green2)!important}
-.btn.primary{background:#6d28d9;border-color:#6d28d9;color:#fff}
+.btn.primary{background:#6424c8;border-color:#6424c8;color:#fff}
 .btn.yellow{background:#d9ff52;color:#24103f;border-color:#d9ff52}
 .task-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .task-grid .task-row{align-items:flex-start;min-height:120px;flex-wrap:wrap;background:linear-gradient(145deg,var(--paper),var(--paper2))}
@@ -48,16 +48,25 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 .rules-help{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--paper2);font-size:12px}
 .rules-help summary{font-weight:850;cursor:pointer}
 .rules-help pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#21133f;color:#eaffbd;border-radius:9px;padding:12px;font-size:11px}
-.time-chip{background:#d9ff52;color:#24103f}
+.time-chip{background:#d9ff52;color:#24103f}.task-row .pill.high{background:#ffe0e8;color:#a51f45}
 .pill.high{background:#ffe0e8;color:#a51f45}.pill.medium{background:#f0e5ff;color:#6232a5}.pill.low{background:#ddf9ff;color:#176678}
 @media(max-width:650px){.task-grid{grid-template-columns:1fr}}
+
+/* SPA V2.1 — neon-lime-led colour blocking and accessible connection controls */
+.btn.soft{background:#d9ff52;color:#24103f;border-color:#d9ff52}
+.nav button.active{box-shadow:inset 4px 0 #d9ff52;background:#ffffff24}
+.brand .logo{filter:drop-shadow(0 5px 10px #120b2b55)}
+#headerConnectBtn{background:#d9ff52;color:#24103f;border-color:#d9ff52;font-weight:900}
+#headerConnectBtn.hidden{display:none!important}
+#settingsSignIn{min-height:42px}
+#clockFormat{max-width:230px}
 </style></head>
 <body>
 <div class="app">
 <aside class="sidebar">
  <div class="brand">
   <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="SPA mascot logo"><rect x="3" y="3" width="58" height="58" rx="19" fill="#d9ff52"/><path d="M18 18h28a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5V23a5 5 0 0 1 5-5Z" fill="#6d28d9"/><path d="m22 32 6 6 14-15" fill="none" stroke="#fffefa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="16" r="7" fill="#e28b72"/><path d="M45 15q3-4 6 0" fill="none" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/><path d="M17 13q-4-5-7 0" fill="none" stroke="#fffefa" stroke-width="3" stroke-linecap="round"/></svg>
-  <div><b>SPA</b><small>Stop Playing Around · V2</small></div>
+  <div><b>SPA</b><small>Stop Playing Around · V2.1</small></div>
  </div>
  <nav class="nav" id="sideNav">
   <button class="active" data-page="home"><i>✦</i> Overview</button>
@@ -72,7 +81,7 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
  </div>
 </aside>
 <main>
- <header class="topbar"><div><h1 id="pageTitle">A little less chaos.</h1><div class="subtitle" id="pageSub">Make a plan. Do the thing. Feel good about it.</div></div><div class="actions"><button class="btn" id="themeBtn">☾</button><button class="btn yellow" id="quickAddBtn">＋ Add task</button></div></header>
+ <header class="topbar"><div><h1 id="pageTitle">A little less chaos.</h1><div class="subtitle" id="pageSub">Make a plan. Do the thing. Feel good about it.</div></div><div class="actions"><button class="btn soft" id="headerConnectBtn">☁ <span id="headerConnectText">Connect</span></button><button class="btn" id="themeBtn">☾</button><button class="btn yellow" id="quickAddBtn">＋ Add task</button></div></header>
  <section class="page active" id="home">
   <div class="grid stats">
    <button class="card stat-card" data-stat="open"><div class="stat-label">Open tasks</div><div class="stat-num" id="statOpen">0</div><div class="stat-foot">Things still on your plate · View tasks →</div></button>
@@ -106,7 +115,7 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
  </section>
  <section class="page" id="settings">
   <div class="grid two">
-   <div class="card"><h2 style="margin-top:0">Cloud storage</h2><p class="muted">Sign in with Google to keep a copy of your SPA tasks in Firebase. Use the same account on another browser or device to access the same workspace.</p><div class="toolbar"><button class="btn primary" id="settingsSignIn">Connect Google account</button><button class="btn" id="syncNow">Sync now</button></div><p class="muted" id="cloudDetails">Not connected. Your tasks are saved on this device.</p><details class="rules-help"><summary>Fix “Missing or insufficient permissions”</summary><p>Firebase Console → Firestore Database → Rules. Add this match block inside the existing documents match. Keep your other Yearly Planner rules unchanged.</p><pre>match /users/{userId}/spa/{docId} {\n  allow read, write: if request.auth != null\n    &amp;&amp; request.auth.uid == userId;\n}</pre><p>Publish the rules, then sign out and sign in again. This limits each account to its own SPA documents.</p></details></div>
+   <div class="card"><h2 style="margin-top:0">Cloud storage</h2><p class="muted">Sign in with Google to keep a copy of your SPA tasks in Firebase. Use the same account on another browser or device to access the same workspace.</p><div class="toolbar"><button class="btn primary" id="settingsSignIn" type="button">☁ Connect Google account</button><button class="btn" id="syncNow">Sync now</button></div><p class="muted" id="cloudDetails">Not connected. Your tasks are saved on this device.</p><details class="rules-help"><summary>Fix “Missing or insufficient permissions”</summary><p>Firebase Console → Firestore Database → Rules. Add this match block inside the existing documents match. Keep your other Yearly Planner rules unchanged.</p><pre>match /users/{userId}/spa/{docId} {\n  allow read, write: if request.auth != null\n    &amp;&amp; request.auth.uid == userId;\n}</pre><p>Publish the rules, then sign out and sign in again. This limits each account to its own SPA documents.</p></details></div>
    <div class="card"><h2 style="margin-top:0">Backup & restore</h2><p class="muted">Download a JSON backup or restore one on this device. Cloud sync is separate from this local backup.</p><div class="toolbar"><button class="btn" id="exportBtn">↓ Export JSON</button><label class="btn" for="importFile">↑ Import JSON</label><input class="hidden" id="importFile" type="file" accept="application/json"></div><button class="btn" id="themeSettings">Toggle appearance</button></div>
   </div>
  </section>
@@ -187,10 +196,24 @@ $("#themeBtn").onclick=$("#themeSettings").onclick=()=>{state.theme=state.theme=
 $("#exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="SPA-backup-"+todayISO()+".json";a.click();URL.revokeObjectURL(a.href)};
 $("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.projects))throw Error("Invalid backup");if(!confirm(`Replace this device's workspace with ${x.tasks.length} tasks and ${x.projects.length} projects? Export a backup first if needed.`))return;state={tasks:x.tasks,projects:x.projects,theme:x.theme||"light",updatedAt:new Date().toISOString()};persist();toast("Backup restored")}catch(err){toast("Could not read that backup file")}e.target.value=""};
 async function cloudSave(){if(!user||cloudBusy)return;cloudBusy=true;$("#syncLabel").textContent="Saving your workspace…";try{await setDoc(doc(db,"users",user.uid,"spa","main"),{data:state,updatedAt:serverTimestamp(),schemaVersion:1},{merge:false});$("#syncLabel").textContent="Synced · "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("#cloudDetails").textContent="Your SPA workspace is backed up to your signed-in Google account."}catch(e){console.error(e);$("#syncLabel").textContent="Cloud access blocked. Local tasks are safe.";$("#cloudDetails").textContent="Firestore denied users/"+user.uid+"/spa/main. Add the SPA Firestore Rules block in Settings → Cloud storage. Error: "+e.message}finally{cloudBusy=false}}
-async function cloudLoad(){if(!user)return;$("#syncLabel").textContent="Checking cloud workspace…";try{const ref=doc(db,"users",user.uid,"spa","main"),snap=await getDoc(ref);if(snap.exists()){const remote=snap.data().data;if(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.projects)){if(state.tasks.length&&!confirm(`Cloud has ${remote.tasks.length} tasks; this device has ${state.tasks.length}. Replace this device with the cloud copy? Choose Cancel to keep local data.`)){toast("Kept local workspace. Use Sync now to upload it.");return}state={tasks:remote.tasks,projects:remote.projects,theme:remote.theme||state.theme,updatedAt:new Date().toISOString()};localStorage.setItem(KEY,JSON.stringify(state));renderAll();toast("Cloud workspace loaded")}}else if(state.tasks.length||state.projects.length){if(confirm("No cloud workspace exists yet. Upload this device's workspace?"))await cloudSave()}$("#syncLabel").textContent="Connected as "+(user.displayName||user.email);$("#accountLabel").textContent=user.displayName||"Connected workspace";$("#signInBtn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");$("#settingsSignIn").classList.add("hidden");$("#cloudDetails").textContent="Signed in as "+user.email+" · automatic cloud save is on."}catch(e){console.error(e);$("#syncLabel").textContent="Cloud access blocked. Local tasks are safe.";$("#cloudDetails").textContent="Firestore denied access to the SPA document. Add the SPA Firestore Rules block in Settings → Cloud storage. Error: "+e.message}}
-async function signIn(){try{await signInWithPopup(auth,provider)}catch(e){if(["auth/popup-blocked","auth/popup-closed-by-user","auth/cancelled-popup-request"].includes(e.code)){try{await signInWithRedirect(auth,provider)}catch(x){toast(x.message)}}else toast("Sign-in error: "+e.message)}}
-$("#signInBtn").onclick=$("#settingsSignIn").onclick=signIn;$("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}if(confirm("Upload this device's current SPA workspace to your cloud storage? This will replace the cloud copy for this account."))await cloudSave()};
-onAuthStateChanged(auth,async u=>{user=u;if(u){$("#accountLabel").textContent=u.displayName||"Connected workspace";$("#signInBtn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");await cloudLoad()}else{$("#accountLabel").textContent="Your workspace is local";$("#syncLabel").textContent="Sign in to keep your tasks synced across devices." ;$("#signInBtn").classList.remove("hidden");$("#signOutBtn").classList.add("hidden");$("#settingsSignIn").classList.remove("hidden")}});
-getRedirectResult(auth).catch(e=>console.warn(e));renderAll();
+async function cloudLoad(){if(!user)return;$("#syncLabel").textContent="Checking cloud workspace…";try{const ref=doc(db,"users",user.uid,"spa","main"),snap=await getDoc(ref);if(snap.exists()){const remote=snap.data().data;if(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.projects)){if(state.tasks.length&&!confirm(`Cloud has ${remote.tasks.length} tasks; this device has ${state.tasks.length}. Replace this device with the cloud copy? Choose Cancel to keep local data.`)){toast("Kept local workspace. Use Sync now to upload it.");return}state={tasks:remote.tasks,projects:remote.projects,theme:remote.theme||state.theme,updatedAt:new Date().toISOString()};localStorage.setItem(KEY,JSON.stringify(state));renderAll();toast("Cloud workspace loaded")}}else if(state.tasks.length||state.projects.length){if(confirm("No cloud workspace exists yet. Upload this device's workspace?"))await cloudSave()}$("#syncLabel").textContent="Connected as "+(user.displayName||user.email);$("#accountLabel").textContent=user.displayName||"Connected workspace";$("#headerConnectText").textContent="Connected";$("#headerConnectBtn").classList.add("hidden");$("#signInBtn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");$("#settingsSignIn").classList.add("hidden");$("#cloudDetails").textContent="Signed in as "+user.email+" · automatic cloud save is on."}catch(e){console.error(e);$("#syncLabel").textContent="Cloud access blocked. Local tasks are safe.";$("#cloudDetails").textContent="Firestore denied access to the SPA document. Add the SPA Firestore Rules block in Settings → Cloud storage. Error: "+e.message}}
+let signInBusy=false;
+async function signIn(){
+ if(signInBusy)return;
+ signInBusy=true;
+ try{
+  const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia("(display-mode: standalone)").matches;
+  if(mobile){await signInWithRedirect(auth,provider);return;}
+  await signInWithPopup(auth,provider);
+ }catch(e){
+  console.error("SPA sign-in failed",e);
+  if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/unauthorized-domain"].includes(e.code)){
+   try{await signInWithRedirect(auth,provider);return;}catch(x){console.error(x);toast("Sign-in failed: "+x.message)}
+  }else toast("Sign-in failed: "+e.message);
+ }finally{signInBusy=false}
+}
+["signInBtn","settingsSignIn","headerConnectBtn"].forEach(id=>{const b=$("#"+id);if(b){b.type="button";b.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();signIn()})}});$("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}if(confirm("Upload this device's current SPA workspace to your cloud storage? This will replace the cloud copy for this account."))await cloudSave()};
+onAuthStateChanged(auth,async u=>{user=u;if(u){$("#accountLabel").textContent=u.displayName||"Connected workspace";$("#signInBtn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");await cloudLoad()}else{$("#accountLabel").textContent="Your workspace is local";$("#headerConnectText").textContent="Connect";$("#headerConnectBtn").classList.remove("hidden");$("#syncLabel").textContent="Sign in to keep your tasks synced across devices." ;$("#signInBtn").classList.remove("hidden");$("#signOutBtn").classList.add("hidden");$("#settingsSignIn").classList.remove("hidden")}});
+getRedirectResult(auth).catch(e=>console.warn(e));renderAll();$("#clockFormat").value=state.clockFormat||"24";
 </script>
 <script>if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./spa-sw.js").catch(console.warn));}</script></body></html>
