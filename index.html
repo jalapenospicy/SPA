@@ -60,13 +60,15 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 #headerConnectBtn.hidden{display:none!important}
 #settingsSignIn{min-height:42px}
 #clockFormat{max-width:230px}
+
+#headerConnectBtn:disabled,#signInBtn:disabled,#settingsSignIn:disabled{opacity:.65;cursor:wait}
 </style></head>
 <body>
 <div class="app">
 <aside class="sidebar">
  <div class="brand">
   <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="SPA mascot logo"><rect x="3" y="3" width="58" height="58" rx="19" fill="#d9ff52"/><path d="M18 18h28a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5V23a5 5 0 0 1 5-5Z" fill="#6d28d9"/><path d="m22 32 6 6 14-15" fill="none" stroke="#fffefa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="16" r="7" fill="#e28b72"/><path d="M45 15q3-4 6 0" fill="none" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/><path d="M17 13q-4-5-7 0" fill="none" stroke="#fffefa" stroke-width="3" stroke-linecap="round"/></svg>
-  <div><b>SPA</b><small>Stop Playing Around · V2.1</small></div>
+  <div><b>SPA</b><small>Stop Playing Around · V2.2</small></div>
  </div>
  <nav class="nav" id="sideNav">
   <button class="active" data-page="home"><i>✦</i> Overview</button>
@@ -77,11 +79,11 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
   <button data-page="settings"><i>⚙</i> Settings & Backup</button>
  </nav>
  <div class="side-bottom">
-  <div class="sync-card"><strong id="accountLabel">Your workspace is local</strong><p id="syncLabel">Sign in to keep your tasks synced across devices.</p><button id="signInBtn">☁ Connect storage</button><button id="signOutBtn" class="hidden" style="margin-top:7px;background:#ffffff;color:#294b3a">Sign out</button></div>
+  <div class="sync-card"><strong id="accountLabel">Your workspace is local</strong><p id="syncLabel">Sign in to keep your tasks synced across devices.</p><button type="button" id="signInBtn">☁ Connect storage</button><button type="button" id="signOutBtn" class="hidden" style="margin-top:7px;background:#ffffff;color:#294b3a">Sign out</button></div>
  </div>
 </aside>
 <main>
- <header class="topbar"><div><h1 id="pageTitle">A little less chaos.</h1><div class="subtitle" id="pageSub">Make a plan. Do the thing. Feel good about it.</div></div><div class="actions"><button class="btn soft" id="headerConnectBtn">☁ <span id="headerConnectText">Connect</span></button><button class="btn" id="themeBtn">☾</button><button class="btn yellow" id="quickAddBtn">＋ Add task</button></div></header>
+ <header class="topbar"><div><h1 id="pageTitle">A little less chaos.</h1><div class="subtitle" id="pageSub">Make a plan. Do the thing. Feel good about it.</div></div><div class="actions"><button type="button" class="btn soft" id="headerConnectBtn">☁ <span id="headerConnectText">Connect</span></button><button class="btn" id="themeBtn">☾</button><button class="btn yellow" id="quickAddBtn">＋ Add task</button></div></header>
  <section class="page active" id="home">
   <div class="grid stats">
    <button class="card stat-card" data-stat="open"><div class="stat-label">Open tasks</div><div class="stat-num" id="statOpen">0</div><div class="stat-foot">Things still on your plate · View tasks →</div></button>
@@ -149,6 +151,49 @@ const firebaseConfig = {
   measurementId: "G-L5T6S98SVM"
 };
 const firebaseApp=initializeApp(firebaseConfig,"spa-workspace");const auth=getAuth(firebaseApp),db=getFirestore(firebaseApp),provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
+// Bind sign-in controls before the rest of the UI initializes. This prevents
+// a later rendering error from leaving the Connect buttons inert.
+let spaSignInInProgress=false;
+document.addEventListener("click", async (event)=>{
+ const button=event.target.closest("#signInBtn, #settingsSignIn, #headerConnectBtn");
+ if(!button)return;
+ event.preventDefault();
+ event.stopPropagation();
+ if(spaSignInInProgress)return;
+ spaSignInInProgress=true;
+ button.disabled=true;
+ const oldText=button.textContent;
+ button.textContent="Connecting…";
+ try{
+  provider.setCustomParameters({prompt:"select_account"});
+  // Popup-first works better for GitHub Pages where Firebase redirect helper
+  // is hosted on a different domain and may be blocked by browser storage rules.
+  await signInWithPopup(auth,provider);
+ }catch(error){
+  console.error("SPA Google sign-in error:",error);
+  const code=error?.code||"unknown";
+  if(code==="auth/popup-blocked" || code==="auth/operation-not-supported-in-this-environment"){
+   try{
+    await signInWithRedirect(auth,provider);
+    return;
+   }catch(redirectError){
+    console.error("SPA redirect sign-in error:",redirectError);
+    toast("Google sign-in failed ("+(redirectError.code||"error")+"): "+redirectError.message);
+   }
+  }else if(code==="auth/unauthorized-domain"){
+   toast("This website is not authorised in Firebase. Add its exact hostname under Authentication → Settings → Authorized domains.");
+  }else if(code==="auth/operation-not-allowed"){
+   toast("Google sign-in is disabled. Enable Google under Firebase Authentication → Sign-in method.");
+  }else{
+   toast("Google sign-in failed ("+code+"): "+(error?.message||"Please try again."));
+  }
+ }finally{
+  spaSignInInProgress=false;
+  button.disabled=false;
+  button.textContent=oldText;
+ }
+},true);
+
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`},uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 const KEY="spa_v1";let state=load(),user=null,cloudBusy=false,cloudTimer=null,calDate=new Date(),calView="month",selectedDate=todayISO();
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return {tasks:Array.isArray(x.tasks)?x.tasks:[],projects:Array.isArray(x.projects)?x.projects:[],theme:x.theme||"light",clockFormat:x.clockFormat||"24",taskView:x.taskView||"list",updatedAt:x.updatedAt||null}}catch{return {tasks:[],projects:[],theme:"light",clockFormat:"24",taskView:"list"}}}
@@ -197,22 +242,7 @@ $("#exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify({...state,expor
 $("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.projects))throw Error("Invalid backup");if(!confirm(`Replace this device's workspace with ${x.tasks.length} tasks and ${x.projects.length} projects? Export a backup first if needed.`))return;state={tasks:x.tasks,projects:x.projects,theme:x.theme||"light",updatedAt:new Date().toISOString()};persist();toast("Backup restored")}catch(err){toast("Could not read that backup file")}e.target.value=""};
 async function cloudSave(){if(!user||cloudBusy)return;cloudBusy=true;$("#syncLabel").textContent="Saving your workspace…";try{await setDoc(doc(db,"users",user.uid,"spa","main"),{data:state,updatedAt:serverTimestamp(),schemaVersion:1},{merge:false});$("#syncLabel").textContent="Synced · "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("#cloudDetails").textContent="Your SPA workspace is backed up to your signed-in Google account."}catch(e){console.error(e);$("#syncLabel").textContent="Cloud access blocked. Local tasks are safe.";$("#cloudDetails").textContent="Firestore denied users/"+user.uid+"/spa/main. Add the SPA Firestore Rules block in Settings → Cloud storage. Error: "+e.message}finally{cloudBusy=false}}
 async function cloudLoad(){if(!user)return;$("#syncLabel").textContent="Checking cloud workspace…";try{const ref=doc(db,"users",user.uid,"spa","main"),snap=await getDoc(ref);if(snap.exists()){const remote=snap.data().data;if(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.projects)){if(state.tasks.length&&!confirm(`Cloud has ${remote.tasks.length} tasks; this device has ${state.tasks.length}. Replace this device with the cloud copy? Choose Cancel to keep local data.`)){toast("Kept local workspace. Use Sync now to upload it.");return}state={tasks:remote.tasks,projects:remote.projects,theme:remote.theme||state.theme,updatedAt:new Date().toISOString()};localStorage.setItem(KEY,JSON.stringify(state));renderAll();toast("Cloud workspace loaded")}}else if(state.tasks.length||state.projects.length){if(confirm("No cloud workspace exists yet. Upload this device's workspace?"))await cloudSave()}$("#syncLabel").textContent="Connected as "+(user.displayName||user.email);$("#accountLabel").textContent=user.displayName||"Connected workspace";$("#headerConnectText").textContent="Connected";$("#headerConnectBtn").classList.add("hidden");$("#signInBtn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");$("#settingsSignIn").classList.add("hidden");$("#cloudDetails").textContent="Signed in as "+user.email+" · automatic cloud save is on."}catch(e){console.error(e);$("#syncLabel").textContent="Cloud access blocked. Local tasks are safe.";$("#cloudDetails").textContent="Firestore denied access to the SPA document. Add the SPA Firestore Rules block in Settings → Cloud storage. Error: "+e.message}}
-let signInBusy=false;
-async function signIn(){
- if(signInBusy)return;
- signInBusy=true;
- try{
-  const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia("(display-mode: standalone)").matches;
-  if(mobile){await signInWithRedirect(auth,provider);return;}
-  await signInWithPopup(auth,provider);
- }catch(e){
-  console.error("SPA sign-in failed",e);
-  if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/unauthorized-domain"].includes(e.code)){
-   try{await signInWithRedirect(auth,provider);return;}catch(x){console.error(x);toast("Sign-in failed: "+x.message)}
-  }else toast("Sign-in failed: "+e.message);
- }finally{signInBusy=false}
-}
-["signInBtn","settingsSignIn","headerConnectBtn"].forEach(id=>{const b=$("#"+id);if(b){b.type="button";b.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();signIn()})}});$("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}if(confirm("Upload this device's current SPA workspace to your cloud storage? This will replace the cloud copy for this account."))await cloudSave()};
+$("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}if(confirm("Upload this device's current SPA workspace to your cloud storage? This will replace the cloud copy for this account."))await cloudSave()};
 onAuthStateChanged(auth,async u=>{user=u;if(u){$("#accountLabel").textContent=u.displayName||"Connected workspace";$("#signInBtn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");await cloudLoad()}else{$("#accountLabel").textContent="Your workspace is local";$("#headerConnectText").textContent="Connect";$("#headerConnectBtn").classList.remove("hidden");$("#syncLabel").textContent="Sign in to keep your tasks synced across devices." ;$("#signInBtn").classList.remove("hidden");$("#signOutBtn").classList.add("hidden");$("#settingsSignIn").classList.remove("hidden")}});
 getRedirectResult(auth).catch(e=>console.warn(e));renderAll();$("#clockFormat").value=state.clockFormat||"24";
 </script>
