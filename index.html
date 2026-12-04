@@ -68,7 +68,7 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 <aside class="sidebar">
  <div class="brand">
   <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="SPA mascot logo"><rect x="3" y="3" width="58" height="58" rx="19" fill="#d9ff52"/><path d="M18 18h28a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5V23a5 5 0 0 1 5-5Z" fill="#6d28d9"/><path d="m22 32 6 6 14-15" fill="none" stroke="#fffefa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="16" r="7" fill="#e28b72"/><path d="M45 15q3-4 6 0" fill="none" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/><path d="M17 13q-4-5-7 0" fill="none" stroke="#fffefa" stroke-width="3" stroke-linecap="round"/></svg>
-  <div><b>SPA</b><small>Stop Playing Around · V2.3</small></div>
+  <div><b>SPA</b><small>Stop Playing Around · V2.4</small></div>
  </div>
  <nav class="nav" id="sideNav">
   <button class="active" data-page="home"><i>✦</i> Overview</button>
@@ -139,7 +139,7 @@ main{min-width:0;padding:25px clamp(15px,3vw,42px) 50px;max-width:1600px;width:1
 </div></div><div class="backdrop" id="projectModal"><div class="modal" style="max-width:420px"><div class="modal-head"><h2>New project</h2><button class="close" id="closeProject">✕</button></div><div class="field"><label>Project name</label><input id="projectName" placeholder="e.g. Home refresh"></div><div class="modal-foot"><span></span><button class="btn primary" id="saveProject">Create project</button></div></div></div><div class="toast" id="toast"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyDXeVjBDadCdPLmZ63FF7FgOdv93Z5rXUI",
@@ -153,7 +153,8 @@ const firebaseConfig = {
 const firebaseApp=initializeApp(firebaseConfig,"spa-workspace");
 const auth=getAuth(firebaseApp),db=getFirestore(firebaseApp),provider=new GoogleAuthProvider();
 provider.setCustomParameters({prompt:"select_account"});
-// Explicitly persist the authenticated session across reloads and app launches.
+// Persist the authenticated session across reloads. No redirect flow is used:
+ // Opera reports that sessionStorage is unavailable for Firebase redirect handoff.
 const authReady=setPersistence(auth,browserLocalPersistence);
 // Bind sign-in controls before the rest of the UI initializes. This prevents
 // a later rendering error from leaving the Connect buttons inert.
@@ -167,23 +168,37 @@ document.addEventListener("click", async (event)=>{
  spaSignInInProgress=true;
  button.disabled=true;
  const oldText=button.textContent;
- button.textContent="Opening Google sign-in…";
+ button.textContent="Signing in…";
  try{
   await authReady;
   provider.setCustomParameters({prompt:"select_account"});
-  // Full-page redirect avoids popup windows that close without returning
-  // a credential in some Android browsers and installed PWAs.
-  await signInWithRedirect(auth,provider);
+  // Popup returns the credential directly to this page; do not redirect away.
+  const result=await signInWithPopup(auth,provider);
+  user=result.user;
+  $("#accountLabel").textContent=user.displayName||user.email||"Connected workspace";
+  $("#headerConnectText").textContent="Connected";
+  $("#headerConnectBtn").classList.add("hidden");
+  $("#signInBtn").classList.add("hidden");
+  $("#settingsSignIn").classList.add("hidden");
+  $("#signOutBtn").classList.remove("hidden");
+  $("#syncLabel").textContent="Signed in · checking cloud storage…";
+  await cloudLoad();
+  toast("Signed in as "+(user.email||user.displayName));
  }catch(error){
-  console.error("SPA redirect sign-in error:",error);
+  console.error("SPA popup sign-in error:",error);
   const code=error?.code||"unknown";
   if(code==="auth/unauthorized-domain"){
    toast("This website is not authorised. Add jalapenospicy.github.io under Firebase Authentication → Settings → Authorized domains.");
   }else if(code==="auth/operation-not-allowed"){
-   toast("Enable Google sign-in in Firebase Authentication → Sign-in method.");
+   toast("Google sign-in is disabled. Enable Google in Firebase Authentication → Sign-in method.");
+  }else if(code==="auth/popup-blocked"){
+   toast("Opera blocked the Google sign-in popup. Allow pop-ups for this GitHub Pages site and try again.");
+  }else if(code==="auth/popup-closed-by-user"){
+   toast("Google sign-in window closed before authentication completed.");
   }else{
    toast("Google sign-in failed ("+code+"): "+(error?.message||"Please try again."));
   }
+ }finally{
   spaSignInInProgress=false;
   button.disabled=false;
   button.textContent=oldText;
@@ -239,13 +254,6 @@ async function cloudSave(){if(!user||cloudBusy)return;cloudBusy=true;$("#syncLab
 async function cloudLoad(){if(!user)return;$("#syncLabel").textContent="Checking cloud workspace…";try{const ref=doc(db,"users",user.uid,"spa","main"),snap=await getDoc(ref);if(snap.exists()){const remote=snap.data().data;if(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.projects)){if(state.tasks.length&&!confirm(`Cloud has ${remote.tasks.length} tasks; this device has ${state.tasks.length}. Replace this device with the cloud copy? Choose Cancel to keep local data.`)){toast("Kept local workspace. Use Sync now to upload it.");return}state={tasks:remote.tasks,projects:remote.projects,theme:remote.theme||state.theme,updatedAt:new Date().toISOString()};localStorage.setItem(KEY,JSON.stringify(state));renderAll();toast("Cloud workspace loaded")}}else if(state.tasks.length||state.projects.length){if(confirm("No cloud workspace exists yet. Upload this device's workspace?"))await cloudSave()}$("#syncLabel").textContent="Connected as "+(user.displayName||user.email);$("#accountLabel").textContent=user.displayName||"Connected workspace";$("#headerConnectText").textContent="Connected";$("#headerConnectBtn").classList.add("hidden");$("#signInBtn").classList.add("hidden");$("#signOutBtn").classList.remove("hidden");$("#settingsSignIn").classList.add("hidden");$("#cloudDetails").textContent="Signed in as "+user.email+" · automatic cloud save is on."}catch(e){console.error(e);$("#syncLabel").textContent="Cloud access blocked. Local tasks are safe.";$("#cloudDetails").textContent="Firestore denied access to the SPA document. Add the SPA Firestore Rules block in Settings → Cloud storage. Error: "+e.message}}
 $("#signOutBtn").onclick=()=>signOut(auth);$("#syncNow").onclick=async()=>{if(!user){toast("Connect your Google account first");return}if(confirm("Upload this device's current SPA workspace to your cloud storage? This will replace the cloud copy for this account."))await cloudSave()};
 await authReady;
-try{
- const redirectResult=await getRedirectResult(auth);
- if(redirectResult?.user)toast("Google sign-in successful. Loading your SPA workspace…");
-}catch(e){
- console.error("SPA redirect result error:",e);
- toast("Sign-in could not be completed ("+(e.code||"error")+"): "+e.message);
-}
 onAuthStateChanged(auth,async u=>{
  user=u;
  if(u){
@@ -269,4 +277,4 @@ onAuthStateChanged(auth,async u=>{
 });
 renderAll();$("#clockFormat").value=state.clockFormat||"24";
 </script>
-<script>if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./spa-v2-3-sw.js").catch(console.warn));}</script></body></html>
+<script>if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./spa-v2-4-sw.js").catch(console.warn));}</script></body></html>
